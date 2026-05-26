@@ -49,7 +49,7 @@ need MIMO_TOKEN
 
 MIMO_REGION="${MIMO_REGION:-sgp}"
 NINER_PASSWORD="${NINER_PASSWORD:-$(openssl rand -base64 12 | tr -d '/+=' | cut -c1-16)}"
-VPS_IP="${VPS_IP:-$(curl -fsS https://ifconfig.me || curl -fsS https://api.ipify.org || hostname -I | awk '{print $1}')}"
+VPS_IP="${VPS_IP:-$(curl -4 -fsS https://ifconfig.me || curl -4 -fsS https://api.ipify.org || hostname -I | awk '{print $1}')}"
 
 echo "==> VPS IP        : $VPS_IP"
 echo "==> 9router pass  : $NINER_PASSWORD"
@@ -193,7 +193,7 @@ curl -fsS -c "$COOKIE" -X POST -H 'Content-Type: application/json' \
 
 NINER_API_KEY=$(curl -fsS -b "$COOKIE" -X POST -H 'Content-Type: application/json' \
   -d '{"name":"bootstrap"}' \
-  http://127.0.0.1:3000/api/endpoint/keys 2>/dev/null | \
+  http://127.0.0.1:3000/api/keys 2>/dev/null | \
   grep -oE '"key":"[^"]+"' | head -1 | cut -d'"' -f4)
 
 if [[ -z "$NINER_API_KEY" ]]; then
@@ -204,7 +204,9 @@ fi
 # -------- 8. Hermes Agent --------
 echo "==> [8/9] Install Hermes Agent via pipx (~1-2 min)"
 pipx ensurepath >/dev/null 2>&1 || true
-pipx install hermes-agent --quiet 2>&1 | tail -3
+# Use --force to re-expose binaries even if venv already exists (idempotent)
+pipx install hermes-agent --force 2>&1 | tail -3
+export PATH="/root/.local/bin:$PATH"
 
 HERMES=/root/.local/bin/hermes
 
