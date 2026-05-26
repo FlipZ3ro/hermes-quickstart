@@ -60,20 +60,94 @@ journalctl -u hermes-gateway -f
 
 ---
 
-## 🎨 Ganti model AI
+## 🗺️ Cara kerjanya (alur lengkap)
 
-Mau cobain Claude, Opus, atau model lain? Tinggal ketik di VPS:
-
-```bash
-hermes-mimo                                       # MiMo (default, cepat)
-MODEL=mimo-v2.5-pro hermes-mimo                   # MiMo Pro (lebih pinter)
-
-hermes-9router                                    # Pakai 9router pool
-MODEL=cc/claude-opus-4-6 hermes-9router           # Claude Opus
-MODEL=cc/claude-haiku-4-5-20251001 hermes-9router # Claude Haiku (paling cepat)
+```
+   [1] Install sekali                     [2] Add provider manual                 [3] Switch model via CLI
+   ━━━━━━━━━━━━━━━━━━━━━                ━━━━━━━━━━━━━━━━━━━━━━━━━              ━━━━━━━━━━━━━━━━━━━━━━━━
+        ┌────────────┐                    ┌────────────┐                          ┌────────────┐
+        │  curl|bash │                    │  Dashboard │  ←─ paste API key ─┐    │   SSH ke   │
+        │ (5-8 menit)│                    │  9router   │     (Claude / GPT  │    │    VPS     │
+        └─────┬──────┘                    └─────┬──────┘      / MiMo / dll) │    └─────┬──────┘
+              │                                  │                           │          │
+              ▼                                  ▼                           │          ▼
+        ┌────────────┐                    ┌────────────┐                     │   ┌────────────┐
+        │ Bot, 9R,   │                    │  Provider  │                     │   │ Ketik mis. │
+        │ Hermes UP  │                    │ ke-unlock  │                     │   │ hermes-9r..│
+        └────────────┘                    └────────────┘                     │   │  /  -mimo  │
+                                                                              │   └─────┬──────┘
+                                                                              │         │
+                                                                              │         ▼
+                                                                              │   ┌────────────┐
+                                                                              │   │ Bot otomatis│
+                                                                              │   │ pakai model │
+                                                                              │   │  baru      │
+                                                                              │   └────────────┘
+                                                                              │
+                                              Sekali tambah, bisa dipilih ───┘
 ```
 
-Setelah ketik, bot otomatis pakai model baru. **Tidak perlu restart manual.**
+### Step 1 — **Install** (sekali, di awal)
+
+Jalankan one-liner curl di VPS kosong (lihat [Cara install](#-cara-install-1-command) di atas). Setelah selesai, kamu udah punya:
+- Bot Telegram aktif (default pakai MiMo)
+- Dashboard 9router siap di `http://IP-VPS/dashboard`
+
+### Step 2 — **Add provider** (manual di dashboard, sesuai kebutuhan)
+
+Tambah provider AI yang mau dipakai. **Ini sekali per provider** — habis itu modelnya tersedia selamanya.
+
+1. Buka **http://IP-VPS/dashboard** → login pakai password (cek dengan `grep INITIAL_PASSWORD /opt/9router/.env`)
+2. Sidebar → **Providers** → tombol **+ Add**
+3. Pilih provider yang mau (Xiaomi MiMo, Claude Code, OpenCode Free, Cerebras, dll)
+4. Paste API key / login OAuth
+5. **Save** → 9router otomatis validasi
+
+Provider populer:
+
+| Provider | Cara dapet | Catatan |
+|---|---|---|
+| **Xiaomi MiMo (Token Plan)** | [mimo.xiaomi.com](https://mimo.xiaomi.com) → Token Plan | Sudah ke-add otomatis dari install |
+| **OpenCode Free** | No signup, langsung add | Gratis Claude Sonnet, terbatas |
+| **Cerebras** | [cerebras.ai](https://cerebras.ai) → free key | Gratis, Llama 70B super cepat |
+| **Groq** | [groq.com](https://groq.com) → API key | Gratis, throughput tinggi |
+| **Google Gemini** | [aistudio.google.com](https://aistudio.google.com) | Gratis 60 req/menit |
+| **Claude Code (OAuth)** | Login akun Claude Pro | ⚠️ Risk ban — pakai akun cadangan |
+
+### Step 3 — **Switch model** (kapan aja, via CLI)
+
+Habis provider ter-add, model-nya otomatis bisa dipakai. Ganti default model bot Telegram pakai 2 command ini:
+
+```bash
+# Pakai MiMo direct (tercepat, no 9router)
+hermes-mimo
+
+# Pakai 9router pool (semua provider yang udah di-add)
+hermes-9router                                    # default: MiMo via 9router
+MODEL=cc/claude-opus-4-6 hermes-9router           # ganti Claude Opus
+MODEL=cc/claude-haiku-4-5-20251001 hermes-9router # ganti Claude Haiku
+MODEL=oc/claude-sonnet-4.5 hermes-9router         # via OpenCode Free
+MODEL=xmtp/mimo-v2.5-pro hermes-9router           # MiMo Pro
+```
+
+Bot **otomatis pakai model baru** tanpa restart manual.
+
+> 💡 **Tips**: cek nama model lengkap di dashboard → **Providers** → klik provider → tab **Available Models**. Copy ID-nya (mis. `cc/claude-opus-4-6`).
+
+### Beda **`hermes-mimo`** vs **`hermes-9router`**
+
+| | `hermes-mimo` | `hermes-9router` |
+|---|---|---|
+| Routing | Bot → MiMo langsung | Bot → 9router → provider apapun |
+| Kecepatan | ⚡ Tercepat (1 hop) | Sedikit lebih lambat (+20-50ms) |
+| Multi-provider | ❌ Cuma MiMo | ✅ Semua provider yang ter-add |
+| Auto fallback | ❌ | ✅ Kalau quota habis pindah otomatis |
+| Lihat usage di dashboard | ❌ Bypass | ✅ Tercatat semua |
+| Ganti model | Cuma region MiMo | Bebas semua provider |
+
+**Rule of thumb**:
+- Pakai `hermes-mimo` kalau cuma butuh MiMo dan mau speed maksimal
+- Pakai `hermes-9router` kalau mau monitoring + multi-model + fallback (recommended)
 
 ---
 
