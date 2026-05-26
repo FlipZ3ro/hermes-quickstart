@@ -1,0 +1,35 @@
+# Secrets — never commit
+.env
+.env.*
+*.token
+*-key.txt
+*-secret.txt
+secrets/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor temp
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Node (in case anyone adds tooling later)
+node_modules/
+npm-debug.log*
+package-lock.json
+yarn.lock
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local test outputs
+.tmp_*
+*.log

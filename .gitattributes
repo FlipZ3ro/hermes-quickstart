@@ -1,0 +1,14 @@
+# Always use LF for shell scripts (executable on Linux/Mac)
+*.sh        text eol=lf
+install.sh  text eol=lf
+
+# Helper CLIs (no extension)
+bin/hermes-mimo     text eol=lf
+bin/hermes-9router  text eol=lf
+
+# Mark them as executable in the git index (for git update-index --chmod=+x)
+*.sh                text eol=lf
+LICENSE             text eol=lf
+README.md           text eol=lf
+.gitignore          text eol=lf
+.gitattributes      text eol=lf

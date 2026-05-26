@@ -1,0 +1,62 @@
+#!/bin/bash
+# hermes-mimo — Switch Hermes Agent to MiMo direct (bypass 9router).
+#
+# Usage:
+#   hermes-mimo                              # use defaults (mimo-v2.5, sgp)
+#   MODEL=mimo-v2.5-pro hermes-mimo          # override model
+#   REGION=cn hermes-mimo                    # region: sgp | cn | ams
+#   TOKEN=tp-newtoken... hermes-mimo         # override token
+#
+# This standalone copy. The install.sh embeds a version with TOKEN already
+# pre-filled to /usr/local/bin/hermes-mimo. Use this file as reference or for
+# manual install.
+
+set -e
+
+HERMES=/root/.local/bin/hermes
+TOKEN="${TOKEN:?Set TOKEN env to your MiMo Token Plan API key (tp-...)}"
+MODEL="${MODEL:-mimo-v2.5}"
+REGION="${REGION:-sgp}"
+BASE_URL="https://token-plan-${REGION}.xiaomimimo.com/v1"
+
+if [ ! -x "$HERMES" ]; then
+  echo "❌ Hermes not found at $HERMES" >&2
+  exit 1
+fi
+
+echo "→ Setting model.provider = custom"
+"$HERMES" config set model.provider custom >/dev/null
+
+echo "→ Setting model.base_url = $BASE_URL"
+"$HERMES" config set model.base_url "$BASE_URL" >/dev/null
+
+echo "→ Setting model.default = $MODEL"
+"$HERMES" config set model.default "$MODEL" >/dev/null
+
+echo "→ Setting model.api_key (hidden)"
+"$HERMES" config set model.api_key "$TOKEN" >/dev/null
+
+echo "→ Restart hermes-gateway"
+systemctl restart hermes-gateway 2>/dev/null && sleep 3
+
+if systemctl is-active --quiet hermes-gateway; then
+  STATUS="✅ active"
+else
+  STATUS="⚠️  not running"
+fi
+
+cat <<EOF
+
+╔════════════════════════════════════════════════════════════╗
+║  Hermes → MiMo direct                                      ║
+╠════════════════════════════════════════════════════════════╣
+║  Model       : $MODEL
+║  Region      : $REGION
+║  Base URL    : $BASE_URL
+║  Token       : ${TOKEN:0:8}…${TOKEN: -8}
+║  Gateway     : $STATUS
+╚════════════════════════════════════════════════════════════╝
+
+Test  : hermes -z "halo, kamu siapa?"
+Log   : journalctl -u hermes-gateway -f
+EOF
