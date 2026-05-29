@@ -13,7 +13,7 @@
 
 set -e
 
-HERMES=/root/.local/bin/hermes
+HERMES="${HERMES:-$(command -v hermes 2>/dev/null || echo /root/.local/bin/hermes)}"
 TOKEN="${TOKEN:?Set TOKEN env to your MiMo Token Plan API key (tp-...)}"
 MODEL="${MODEL:-mimo-v2.5}"
 REGION="${REGION:-sgp}"

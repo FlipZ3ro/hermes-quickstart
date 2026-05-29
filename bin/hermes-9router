@@ -13,7 +13,7 @@
 
 set -e
 
-HERMES=/root/.local/bin/hermes
+HERMES="${HERMES:-$(command -v hermes 2>/dev/null || echo /root/.local/bin/hermes)}"
 BASE="${BASE:-http://127.0.0.1:3000/v1}"
 API_KEY="${API_KEY:?Set API_KEY env to your 9router API key (sk-...)}"
 MODEL="${MODEL:-xmtp/mimo-v2.5}"

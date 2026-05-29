@@ -1,0 +1,9 @@
+.git/
+.gitignore
+.gitattributes
+.github/
+install.sh
+*.log
+.DS_Store
+.idea/
+.vscode/

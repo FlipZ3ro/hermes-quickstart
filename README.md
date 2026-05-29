@@ -116,6 +116,15 @@ Provider populer:
 
 ### Step 3 — **Switch model** (kapan aja, via CLI)
 
+> 💡 **Install via npm** (di mesin mana pun yang udah ada Hermes Agent):
+> ```bash
+> npm install -g hermes-mimo
+> ```
+> Ini kasih 2 command global: `hermes-mimo` + `hermes-9router`. CLI auto-detect
+> lokasi binary `hermes` dari PATH (atau fallback `/root/.local/bin/hermes`).
+> Linux/macOS. Pada VPS hasil `install.sh`, kedua command sudah pre-installed
+> dengan token ke-embed — jadi npm ini buat manual/reference use.
+
 Habis provider ter-add, model-nya otomatis bisa dipakai. Ganti default model bot Telegram pakai 2 command ini:
 
 ```bash

@@ -1,0 +1,42 @@
+{
+  "name": "hermes-mimo",
+  "version": "0.1.0",
+  "description": "CLI to switch Hermes Agent between MiMo-direct and a 9router model pool in one command.",
+  "bin": {
+    "hermes-mimo": "bin/hermes-mimo",
+    "hermes-9router": "bin/hermes-9router"
+  },
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "linux",
+    "darwin"
+  ],
+  "keywords": [
+    "hermes",
+    "hermes-agent",
+    "mimo",
+    "xiaomi-mimo",
+    "9router",
+    "llm",
+    "cli",
+    "model-switch",
+    "telegram-bot",
+    "vps"
+  ],
+  "author": "FlipZ3ro",
+  "license": "MIT",
+  "homepage": "https://github.com/FlipZ3ro/hermes-quickstart",
+  "bugs": "https://github.com/FlipZ3ro/hermes-quickstart/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FlipZ3ro/hermes-quickstart.git"
+  },
+  "preferGlobal": true
+}
