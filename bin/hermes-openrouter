@@ -1,0 +1,70 @@
+#!/bin/bash
+# hermes-openrouter — Switch Hermes Agent to OpenRouter direct (bypass 9router).
+#
+# Usage:
+#   hermes-openrouter                                  # use defaults (deepseek chat v3.1 :free)
+#   MODEL=x-ai/grok-4-fast:free hermes-openrouter     # override model
+#   MODEL=meta-llama/llama-3.3-70b-instruct:free hermes-openrouter
+#   API_KEY=sk-or-v1-... hermes-openrouter            # override key
+#   BASE_URL=https://openrouter.ai/api/v1 hermes-openrouter
+#
+# Free model catalog:
+#   https://openrouter.ai/models?fmt=cards&order=pricing-low-to-high
+#   (any id ending in ":free" is free-tier)
+#
+# This standalone copy. The install.sh embeds a version with API_KEY + MODEL
+# pre-filled to /usr/local/bin/hermes-openrouter. Use this file as reference
+# or for manual install.
+
+set -e
+
+HERMES="${HERMES:-$(command -v hermes 2>/dev/null || echo /root/.local/bin/hermes)}"
+API_KEY="${API_KEY:?Set API_KEY env to your OpenRouter API key (sk-or-v1-...)}"
+MODEL="${MODEL:-deepseek/deepseek-chat-v3.1:free}"
+BASE_URL="${BASE_URL:-https://openrouter.ai/api/v1}"
+
+if [ ! -x "$HERMES" ]; then
+  echo "❌ Hermes not found at $HERMES" >&2
+  exit 1
+fi
+
+echo "→ Setting model.provider = custom"
+"$HERMES" config set model.provider custom >/dev/null
+
+echo "→ Setting model.base_url = $BASE_URL"
+"$HERMES" config set model.base_url "$BASE_URL" >/dev/null
+
+echo "→ Setting model.default = $MODEL"
+"$HERMES" config set model.default "$MODEL" >/dev/null
+
+echo "→ Setting model.api_key (hidden)"
+"$HERMES" config set model.api_key "$API_KEY" >/dev/null
+
+echo "→ Restart hermes-gateway"
+systemctl restart hermes-gateway 2>/dev/null && sleep 3
+
+if systemctl is-active --quiet hermes-gateway; then
+  STATUS="✅ active"
+else
+  STATUS="⚠️  not running"
+fi
+
+cat <<EOF
+
+╔════════════════════════════════════════════════════════════╗
+║  Hermes → OpenRouter direct                                ║
+╠════════════════════════════════════════════════════════════╣
+║  Model       : $MODEL
+║  Base URL    : $BASE_URL
+║  API key     : ${API_KEY:0:12}…${API_KEY: -6}
+║  Gateway     : $STATUS
+╚════════════════════════════════════════════════════════════╝
+
+Test  : hermes -z "halo, kamu siapa?"
+Log   : journalctl -u hermes-gateway -f
+
+Try other free models:
+  MODEL=x-ai/grok-4-fast:free hermes-openrouter
+  MODEL=meta-llama/llama-3.3-70b-instruct:free hermes-openrouter
+  MODEL=google/gemini-2.0-flash-exp:free hermes-openrouter
+EOF

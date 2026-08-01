@@ -9,7 +9,8 @@
 With a single command you get:
 - 🤖 **A Telegram bot** you can chat with
 - 🌐 **A web dashboard** to monitor and switch AI models
-- ⚡ **Many model choices** (MiMo, Claude, GPT, Gemini, and more)
+- 🆓 **Free AI models by default** (via OpenRouter free tier — no credit card)
+- ⚡ **Many more model choices** (Claude, GPT, MiMo, Gemini, and more via the dashboard)
 
 ---
 
@@ -21,7 +22,7 @@ With a single command you get:
 | 🔑 | **root access** to the VPS | Via SSH `ssh root@your-vps-ip` |
 | 🤖 | **Telegram Bot Token** | Chat [@BotFather](https://t.me/BotFather) → `/newbot` → follow the prompts |
 | 🆔 | **Your Telegram ID** | Chat [@userinfobot](https://t.me/userinfobot) → it returns your numeric ID |
-| 🔐 | **MiMo API Key** | Sign up at [mimo.xiaomi.com](https://mimo.xiaomi.com) → Token Plan → key starts with `tp-...` |
+| 🆓 | **OpenRouter API Key** | Sign up at [openrouter.ai/keys](https://openrouter.ai/keys) → key starts with `sk-or-v1-...` (free, no card) |
 
 ---
 
@@ -33,7 +34,7 @@ Replace `xxx` with your tokens, then paste into the VPS terminal:
 curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/install.sh | \
   TELEGRAM_BOT_TOKEN=xxxxxxx \
   TELEGRAM_ALLOWED_USERS=xxxxxxx \
-  MIMO_TOKEN=tp-xxxxxxx \
+  OPENROUTER_API_KEY=sk-or-v1-xxxxxxx \
   bash
 ```
 
@@ -43,11 +44,16 @@ curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/ins
 curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/install.sh | \
   TELEGRAM_BOT_TOKEN=8123456789:AAFabcdefghijklmnop \
   TELEGRAM_ALLOWED_USERS=1402173933 \
-  MIMO_TOKEN=tp-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
+  OPENROUTER_API_KEY=sk-or-v1-abcdef0123456789 \
   bash
 ```
 
 ⏳ Wait **5-8 minutes**. When it finishes, a green box appears with the dashboard password + URL.
+
+> 💡 **Want a different free model?** Add `OPENROUTER_MODEL=x-ai/grok-4-fast:free` (or any other free model id).
+> Full list: [openrouter.ai/models](https://openrouter.ai/models?fmt=cards&order=pricing-low-to-high) — any id ending in `:free` costs zero.
+
+> 💡 **Also want MiMo direct?** Pass `MIMO_TOKEN=tp-...` at install time to enable the `hermes-mimo` CLI as well.
 
 ---
 
@@ -55,7 +61,7 @@ curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/ins
 
 1. Open Telegram → find your bot (the name you set in @BotFather)
 2. Send `/start` or just type `hello`
-3. The bot replies within **2-4 seconds**
+3. The bot replies within **2-4 seconds** using the free model
 
 If the bot is silent, check the logs:
 ```bash
@@ -78,8 +84,8 @@ journalctl -u hermes-gateway -f
         ┌────────────┐                    ┌────────────┐                     │   ┌────────────┐
         │ Bot, 9R,   │                    │  Provider  │                     │   │ Type e.g.  │
         │ Hermes UP  │                    │ unlocked   │                     │   │ hermes-9r..│
-        └────────────┘                    └────────────┘                     │   │  /  -mimo  │
-                                                                              │   └─────┬──────┘
+        │ (OR free)  │                    └────────────┘                     │   │  /  -or    │
+        └────────────┘                                                        │   └─────┬──────┘
                                                                               │         │
                                                                               │         ▼
                                                                               │   ┌────────────┐
@@ -94,16 +100,16 @@ journalctl -u hermes-gateway -f
 ### Step 1 — **Install** (once, at the start)
 
 Run the curl one-liner on a blank VPS (see [Install](#-install-one-command) above). When done, you have:
-- A live Telegram bot (defaults to MiMo)
+- A live Telegram bot (defaults to **OpenRouter free tier** — no charges)
 - The 9router dashboard at `http://VPS-IP/dashboard`
 
-### Step 2 — **Add a provider** (manually in the dashboard, as needed)
+### Step 2 — **Add a provider** (optional, in the dashboard)
 
-Add the AI providers you want to use. **Once per provider** — after that the models stay available forever.
+You already have OpenRouter free running out of the box. Add more providers only when you want more models or higher rate limits. **Once per provider** — after that the models stay available forever.
 
 1. Open **http://VPS-IP/dashboard** → log in with the password (find it with `grep INITIAL_PASSWORD /opt/9router/.env`)
 2. Sidebar → **Providers** → **+ Add**
-3. Pick a provider (Xiaomi MiMo, Claude Code, OpenCode Free, Cerebras, etc.)
+3. Pick a provider (OpenRouter, Xiaomi MiMo, Claude Code, OpenCode Free, Cerebras, etc.)
 4. Paste the API key / OAuth login
 5. **Save** → 9router validates automatically
 
@@ -111,7 +117,8 @@ Popular providers:
 
 | Provider | How to get it | Notes |
 |---|---|---|
-| **Xiaomi MiMo (Token Plan)** | [mimo.xiaomi.com](https://mimo.xiaomi.com) → Token Plan | Already added automatically by the installer |
+| **OpenRouter** | [openrouter.ai/keys](https://openrouter.ai/keys) | Already added by the installer. Free tier has dozens of models with `:free` suffix |
+| **Xiaomi MiMo (Token Plan)** | [mimo.xiaomi.com](https://mimo.xiaomi.com) → Token Plan | Optional. Pass `MIMO_TOKEN=` at install to also enable |
 | **OpenCode Free** | No signup, add directly | Free Claude Sonnet, rate-limited |
 | **Cerebras** | [cerebras.ai](https://cerebras.ai) → free key | Free, blazing-fast Llama 70B |
 | **Groq** | [groq.com](https://groq.com) → API key | Free, high throughput |
@@ -124,44 +131,50 @@ Popular providers:
 > ```bash
 > npm install -g hermes-mimo
 > ```
-> This gives you two global commands: `hermes-mimo` + `hermes-9router`. The CLI
+> This gives you three global commands: `hermes-openrouter`, `hermes-mimo`, `hermes-9router`. The CLI
 > auto-detects the `hermes` binary from `PATH` (falling back to
 > `/root/.local/bin/hermes`). Linux/macOS. On a VPS created by `install.sh`,
 > both commands are already pre-installed with the token embedded — so the npm
 > package is for manual/reference use.
 
-Once a provider is added, its models are usable immediately. Change the bot's default model with these two commands:
+Once a provider is added, its models are usable immediately. Change the bot's default model with these commands:
 
 ```bash
-# Use MiMo directly (fastest, no 9router)
-hermes-mimo
+# Direct OpenRouter (default, free)
+hermes-openrouter                                  # default: deepseek-chat-v3.1:free
+MODEL=x-ai/grok-4-fast:free hermes-openrouter     # switch model
+MODEL=meta-llama/llama-3.3-70b-instruct:free hermes-openrouter
 
-# Use the 9router pool (every provider you've added)
-hermes-9router                                    # default: MiMo via 9router
-MODEL=cc/claude-opus-4-6 hermes-9router           # switch to Claude Opus
+# Via 9router pool (any added provider)
+hermes-9router                                    # default: OpenRouter free via pool
+MODEL=cc/claude-opus-4-6 hermes-9router           # switch to Claude Opus (via 9router)
 MODEL=cc/claude-haiku-4-5-20251001 hermes-9router # switch to Claude Haiku
-MODEL=oc/claude-sonnet-4.5 hermes-9router         # via OpenCode Free
-MODEL=xmtp/mimo-v2.5-pro hermes-9router           # MiMo Pro
+MODEL=xmtp/mimo-v2.5 hermes-9router               # switch to MiMo
+
+# Direct MiMo (only if MIMO_TOKEN was set at install)
+hermes-mimo
 ```
 
 The bot **picks up the new model automatically** — no manual restart needed.
 
-> 💡 **Tip**: find the full model ID in the dashboard → **Providers** → click a provider → **Available Models** tab. Copy the ID (e.g. `cc/claude-opus-4-6`).
+> 💡 **Tip**: find the full model ID in the dashboard → **Providers** → click a provider → **Available Models** tab. Copy the ID (e.g. `openrouter/x-ai/grok-4-fast:free` or `cc/claude-opus-4-6`).
 
-### **`hermes-mimo`** vs **`hermes-9router`**
+### `hermes-openrouter` vs `hermes-mimo` vs `hermes-9router`
 
-| | `hermes-mimo` | `hermes-9router` |
-|---|---|---|
-| Routing | Bot → MiMo direct | Bot → 9router → any provider |
-| Speed | ⚡ Fastest (1 hop) | Slightly slower (+20-50ms) |
-| Multi-provider | ❌ MiMo only | ✅ Every added provider |
-| Auto fallback | ❌ | ✅ Switches when quota runs out |
-| Usage in dashboard | ❌ Bypassed | ✅ Fully tracked |
-| Model switching | MiMo region only | Any provider, freely |
+| | `hermes-openrouter` | `hermes-mimo` | `hermes-9router` |
+|---|---|---|---|
+| Routing | Bot → OpenRouter direct | Bot → MiMo direct | Bot → 9router → any provider |
+| Cost | 🆓 Free tier default | 💰 Paid Token Plan | Depends on backend |
+| Speed | ⚡ Fast (1 hop) | ⚡ Fastest (1 hop) | Slightly slower (+20-50ms) |
+| Multi-provider | ❌ OpenRouter only | ❌ MiMo only | ✅ Every added provider |
+| Auto fallback | ❌ | ❌ | ✅ Switches when quota runs out |
+| Usage in dashboard | ❌ Bypassed | ❌ Bypassed | ✅ Fully tracked |
+| Available always? | ✅ Installed by default | Optional (needs MIMO_TOKEN) | ✅ Installed by default |
 
 **Rule of thumb**:
-- Use `hermes-mimo` if you only need MiMo and want maximum speed
-- Use `hermes-9router` if you want monitoring + multi-model + fallback (recommended)
+- Use `hermes-openrouter` for free chat that just works
+- Use `hermes-mimo` if you have a Token Plan and want lowest latency
+- Use `hermes-9router` if you want monitoring + multi-model + automatic fallback (recommended for production)
 
 ---
 
@@ -188,12 +201,21 @@ In the dashboard you can:
 <details>
 <summary><b>Bot replies but it's slow / choppy</b></summary>
 
-Switch to a faster model:
+Try a faster free model:
 ```bash
-hermes-mimo                          # default mimo-v2.5
-# or via 9router with Haiku:
-MODEL=cc/claude-haiku-4-5-20251001 hermes-9router
+MODEL=x-ai/grok-4-fast:free hermes-openrouter
+# or if you configured MiMo:
+hermes-mimo
 ```
+</details>
+
+<details>
+<summary><b>OpenRouter rate limit hit</b></summary>
+
+Free models on OpenRouter have per-key limits. Options:
+- Switch to a different free model: `MODEL=meta-llama/llama-3.3-70b-instruct:free hermes-openrouter`
+- Add another provider in the dashboard (Cerebras, Groq, Gemini all have generous free tiers)
+- Route via 9router so it auto-fails-over: `hermes-9router`
 </details>
 
 <details>
@@ -264,7 +286,7 @@ systemctl daemon-reload
 
 # Then run install.sh again
 curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/install.sh | \
-  TELEGRAM_BOT_TOKEN=... TELEGRAM_ALLOWED_USERS=... MIMO_TOKEN=... bash
+  TELEGRAM_BOT_TOKEN=... TELEGRAM_ALLOWED_USERS=... OPENROUTER_API_KEY=sk-or-v1-... bash
 ```
 </details>
 
@@ -276,24 +298,27 @@ curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/ins
 |---|---|
 | `TELEGRAM_BOT_TOKEN` | `8123:AAF...` |
 | `TELEGRAM_ALLOWED_USERS` | `1402173933` |
-| `MIMO_TOKEN` | `tp-...` |
+| `OPENROUTER_API_KEY` | `sk-or-v1-...` |
 
 **Optional:**
 | Var | Default | Purpose |
 |---|---|---|
+| `OPENROUTER_MODEL` | `deepseek/deepseek-chat-v3.1:free` | Any free model id from openrouter.ai |
+| `MIMO_TOKEN` | (unset) | Set to also enable `hermes-mimo` CLI |
+| `MIMO_REGION` | `sgp` | `sgp` / `cn` / `ams` (only relevant if MIMO_TOKEN set) |
 | `NINER_PASSWORD` | random 16 chars | 9router dashboard password |
-| `MIMO_REGION` | `sgp` | `sgp` / `cn` / `ams` |
 | `VPS_IP` | auto-detect | Public IP to embed in the dashboard |
 | `SKIP_UFW=1` | (firewall on) | Skip firewall setup |
 
-Example with a custom password:
+Example with a custom model + MiMo enabled:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/install.sh | \
   TELEGRAM_BOT_TOKEN=... \
   TELEGRAM_ALLOWED_USERS=... \
-  MIMO_TOKEN=... \
+  OPENROUTER_API_KEY=sk-or-v1-... \
+  OPENROUTER_MODEL=x-ai/grok-4-fast:free \
+  MIMO_TOKEN=tp-... \
   NINER_PASSWORD=MyPass123! \
-  MIMO_REGION=cn \
   bash
 ```
 </details>
@@ -330,8 +355,9 @@ curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/ins
 | `/opt/9router/.env` | Dashboard password + secrets |
 | `/root/.hermes/config.yaml` | Hermes model settings |
 | `/root/.hermes/.env` | Telegram token + whitelist |
-| `/usr/local/bin/hermes-mimo` | CLI: switch to MiMo |
-| `/usr/local/bin/hermes-9router` | CLI: switch to 9router |
+| `/usr/local/bin/hermes-openrouter` | CLI: switch to OpenRouter direct (default) |
+| `/usr/local/bin/hermes-mimo` | CLI: switch to MiMo (only if `MIMO_TOKEN` was set) |
+| `/usr/local/bin/hermes-9router` | CLI: switch to 9router pool |
 
 ---
 
@@ -364,5 +390,6 @@ PRs welcome on [GitHub](https://github.com/FlipZ3ro/hermes-quickstart/pulls).
 
 - [9router](https://github.com/decolua/9router) by [@decolua](https://github.com/decolua)
 - [Hermes Agent](https://hermes-agent.nousresearch.com) by Nous Research
+- [OpenRouter](https://openrouter.ai) for the free-tier model pool
 - Xiaomi MiMo model family
 - Bootstrap by [@FlipZ3ro](https://github.com/FlipZ3ro)

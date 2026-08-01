@@ -1,8 +1,9 @@
 {
   "name": "hermes-mimo",
   "version": "0.1.0",
-  "description": "CLI to switch Hermes Agent between MiMo-direct and a 9router model pool in one command.",
+  "description": "CLI to switch Hermes Agent between OpenRouter-free, MiMo direct, or a 9router model pool in one command.",
   "bin": {
+    "hermes-openrouter": "bin/hermes-openrouter",
     "hermes-mimo": "bin/hermes-mimo",
     "hermes-9router": "bin/hermes-9router"
   },
@@ -21,6 +22,8 @@
   "keywords": [
     "hermes",
     "hermes-agent",
+    "openrouter",
+    "openrouter-free",
     "mimo",
     "xiaomi-mimo",
     "9router",

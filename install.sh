@@ -4,30 +4,33 @@
 #
 #  Bootstrap a fresh Ubuntu 22/24 VPS with:
 #    - 9router  (Next.js model router, dashboard on port 80 via nginx)
-#    - Hermes Agent  (Telegram bot, default backend: MiMo direct)
-#    - Helper CLIs  (hermes-mimo, hermes-9router) for one-command backend switch
+#    - Hermes Agent  (Telegram bot, default backend: OpenRouter free tier)
+#    - Helper CLIs  (hermes-openrouter, hermes-mimo, hermes-9router)
 #
 #  USAGE (run as root on a fresh VPS):
 #
 #    curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/install.sh | \
 #      TELEGRAM_BOT_TOKEN=xxx \
 #      TELEGRAM_ALLOWED_USERS=12345 \
-#      MIMO_TOKEN=tp-xxx \
+#      OPENROUTER_API_KEY=sk-or-v1-xxx \
 #      bash
 #
 #  OR:
 #    wget https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/install.sh
 #    chmod +x install.sh
-#    TELEGRAM_BOT_TOKEN=xxx TELEGRAM_ALLOWED_USERS=12345 MIMO_TOKEN=tp-xxx ./install.sh
+#    TELEGRAM_BOT_TOKEN=xxx TELEGRAM_ALLOWED_USERS=12345 OPENROUTER_API_KEY=sk-or-v1-xxx ./install.sh
 #
 #  Required env:
 #    TELEGRAM_BOT_TOKEN      Bot token from @BotFather
 #    TELEGRAM_ALLOWED_USERS  Comma-separated Telegram user IDs (whitelist)
-#    MIMO_TOKEN              Xiaomi MiMo Token Plan API key (starts with tp-)
+#    OPENROUTER_API_KEY      OpenRouter API key (starts with sk-or-v1-)
+#                            Get one free at https://openrouter.ai/keys
 #
 #  Optional env:
-#    NINER_PASSWORD          9router dashboard password (default: random 16 chars)
+#    OPENROUTER_MODEL        Free model id (default: deepseek/deepseek-chat-v3.1:free)
+#    MIMO_TOKEN              Xiaomi MiMo Token Plan key (tp-...) — enables hermes-mimo CLI
 #    MIMO_REGION             sgp | cn | ams (default: sgp)
+#    NINER_PASSWORD          9router dashboard password (default: random 16 chars)
 #    VPS_IP                  Auto-detected if unset
 #    SKIP_UFW=1              Skip firewall configuration
 # ============================================================================
@@ -45,15 +48,20 @@ need() {
 }
 need TELEGRAM_BOT_TOKEN
 need TELEGRAM_ALLOWED_USERS
-need MIMO_TOKEN
+need OPENROUTER_API_KEY
 
+OPENROUTER_MODEL="${OPENROUTER_MODEL:-deepseek/deepseek-chat-v3.1:free}"
+MIMO_TOKEN="${MIMO_TOKEN:-}"
 MIMO_REGION="${MIMO_REGION:-sgp}"
 NINER_PASSWORD="${NINER_PASSWORD:-$(openssl rand -base64 12 | tr -d '/+=' | cut -c1-16)}"
 VPS_IP="${VPS_IP:-$(curl -4 -fsS https://ifconfig.me || curl -4 -fsS https://api.ipify.org || hostname -I | awk '{print $1}')}"
 
-echo "==> VPS IP        : $VPS_IP"
-echo "==> 9router pass  : $NINER_PASSWORD"
-echo "==> MiMo region   : $MIMO_REGION"
+echo "==> VPS IP           : $VPS_IP"
+echo "==> 9router pass     : $NINER_PASSWORD"
+echo "==> OpenRouter model : $OPENROUTER_MODEL"
+if [[ -n "$MIMO_TOKEN" ]]; then
+  echo "==> MiMo region     : $MIMO_REGION (hermes-mimo CLI will be enabled)"
+fi
 
 # -------- 1. System packages --------
 echo "==> [1/9] apt update + install base packages"
@@ -210,11 +218,11 @@ export PATH="/root/.local/bin:$PATH"
 
 HERMES=/root/.local/bin/hermes
 
-# Hermes config (default: MiMo direct, faster than via 9router)
+# Hermes config: default → OpenRouter free tier (no cost, no signup pain)
 $HERMES config set model.provider custom >/dev/null
-$HERMES config set model.base_url "https://token-plan-$MIMO_REGION.xiaomimimo.com/v1" >/dev/null
-$HERMES config set model.default mimo-v2.5 >/dev/null
-$HERMES config set model.api_key "$MIMO_TOKEN" >/dev/null
+$HERMES config set model.base_url "https://openrouter.ai/api/v1" >/dev/null
+$HERMES config set model.default "$OPENROUTER_MODEL" >/dev/null
+$HERMES config set model.api_key "$OPENROUTER_API_KEY" >/dev/null
 
 # Hermes .env (Telegram)
 mkdir -p /root/.hermes
@@ -230,9 +238,51 @@ systemctl restart hermes-gateway
 sleep 5
 
 # -------- 9. Helper CLIs --------
-echo "==> [9/9] Install /usr/local/bin/hermes-mimo + hermes-9router"
+echo "==> [9/9] Install /usr/local/bin/hermes-{openrouter,mimo,9router}"
 
-cat > /usr/local/bin/hermes-mimo <<'MIMOEOF'
+# ── hermes-openrouter (default backend) ────────────────────────
+cat > /usr/local/bin/hermes-openrouter <<'OREOF'
+#!/bin/bash
+# Configure Hermes → OpenRouter direct (free tier by default, no 9router)
+set -e
+HERMES=/root/.local/bin/hermes
+API_KEY="${API_KEY:-__OR_API_KEY__}"
+MODEL="${MODEL:-__OR_MODEL__}"
+BASE_URL="${BASE_URL:-https://openrouter.ai/api/v1}"
+
+"$HERMES" config set model.provider custom >/dev/null
+"$HERMES" config set model.base_url "$BASE_URL" >/dev/null
+"$HERMES" config set model.default "$MODEL" >/dev/null
+"$HERMES" config set model.api_key "$API_KEY" >/dev/null
+systemctl restart hermes-gateway 2>/dev/null
+sleep 3
+GW=$(systemctl is-active hermes-gateway)
+
+cat <<EOT
+
+╔════════════════════════════════════════════════════════════╗
+║  Hermes → OpenRouter direct                                ║
+╠════════════════════════════════════════════════════════════╣
+║  Model       : $MODEL
+║  Base URL    : $BASE_URL
+║  API key     : ${API_KEY:0:12}…${API_KEY: -6}
+║  Gateway     : $GW
+╚════════════════════════════════════════════════════════════╝
+
+Tip:
+  MODEL=x-ai/grok-4-fast:free hermes-openrouter
+  MODEL=meta-llama/llama-3.3-70b-instruct:free hermes-openrouter
+  MODEL=google/gemini-2.0-flash-exp:free hermes-openrouter
+Full list: https://openrouter.ai/models?fmt=cards&order=pricing-low-to-high
+EOT
+OREOF
+sed -i "s|__OR_API_KEY__|$OPENROUTER_API_KEY|" /usr/local/bin/hermes-openrouter
+sed -i "s|__OR_MODEL__|$OPENROUTER_MODEL|" /usr/local/bin/hermes-openrouter
+chmod +x /usr/local/bin/hermes-openrouter
+
+# ── hermes-mimo (only if MIMO_TOKEN supplied) ──────────────────
+if [[ -n "$MIMO_TOKEN" ]]; then
+  cat > /usr/local/bin/hermes-mimo <<'MIMOEOF'
 #!/bin/bash
 # Configure Hermes → MiMo direct (no 9router)
 set -e
@@ -263,9 +313,11 @@ cat <<EOT
 ╚════════════════════════════════════════════════════════════╝
 EOT
 MIMOEOF
-sed -i "s|__MIMO_TOKEN__|$MIMO_TOKEN|" /usr/local/bin/hermes-mimo
-chmod +x /usr/local/bin/hermes-mimo
+  sed -i "s|__MIMO_TOKEN__|$MIMO_TOKEN|" /usr/local/bin/hermes-mimo
+  chmod +x /usr/local/bin/hermes-mimo
+fi
 
+# ── hermes-9router (route via 9router pool) ────────────────────
 cat > /usr/local/bin/hermes-9router <<'NINEREOF'
 #!/bin/bash
 # Configure Hermes → 9router pool
@@ -273,7 +325,7 @@ set -e
 HERMES=/root/.local/bin/hermes
 BASE="${BASE:-http://127.0.0.1:3000/v1}"
 API_KEY="${API_KEY:-__NINER_KEY__}"
-MODEL="${MODEL:-xmtp/mimo-v2.5}"
+MODEL="${MODEL:-openrouter/deepseek/deepseek-chat-v3.1:free}"
 
 "$HERMES" config set model.provider custom >/dev/null
 "$HERMES" config set model.base_url "$BASE" >/dev/null
@@ -295,12 +347,24 @@ cat <<EOT
 ║  API key     : ${API_KEY:0:8}…${API_KEY: -8}
 ║  Gateway     : $GW
 ╚════════════════════════════════════════════════════════════╝
+
+Add OpenRouter provider in dashboard first, then:
+  MODEL=openrouter/deepseek/deepseek-chat-v3.1:free hermes-9router
+  MODEL=openrouter/x-ai/grok-4-fast:free hermes-9router
+Or use any other provider you've added:
+  MODEL=xmtp/mimo-v2.5 hermes-9router
+  MODEL=cc/claude-haiku-4-5-20251001 hermes-9router
 EOT
 NINEREOF
 sed -i "s|__NINER_KEY__|$NINER_API_KEY|" /usr/local/bin/hermes-9router
 chmod +x /usr/local/bin/hermes-9router
 
 # -------- Done --------
+MIMO_LINE=""
+if [[ -n "$MIMO_TOKEN" ]]; then
+  MIMO_LINE="   hermes-mimo                            # direct to MiMo Token Plan"
+fi
+
 cat <<EOF
 
 ═══════════════════════════════════════════════════════════════
@@ -313,11 +377,13 @@ cat <<EOF
 ▶ Hermes gateway:     systemctl status hermes-gateway
    Live log         :  journalctl -u hermes-gateway -f
    Telegram bot     :  active, allowlist user $TELEGRAM_ALLOWED_USERS
+   Default model    :  $OPENROUTER_MODEL (via OpenRouter)
 
 ▶ Switch backend:
-   hermes-mimo                            # direct to MiMo (fast)
+   hermes-openrouter                      # direct to OpenRouter free (default)
+$MIMO_LINE
    hermes-9router                         # via 9router pool
-   MODEL=xmtp/mimo-v2.5-pro hermes-9router
+   MODEL=openrouter/x-ai/grok-4-fast:free hermes-9router
 
 ▶ Test inference:
    hermes -z "halo"

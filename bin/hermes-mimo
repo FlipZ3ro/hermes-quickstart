@@ -1,6 +1,10 @@
 #!/bin/bash
 # hermes-mimo — Switch Hermes Agent to MiMo direct (bypass 9router).
 #
+# NOTE: The default install.sh no longer requires MiMo — OpenRouter free is
+# the new default. This CLI only gets pre-installed if MIMO_TOKEN was passed
+# to install.sh. Otherwise, use hermes-openrouter or hermes-9router.
+#
 # Usage:
 #   hermes-mimo                              # use defaults (mimo-v2.5, sgp)
 #   MODEL=mimo-v2.5-pro hermes-mimo          # override model

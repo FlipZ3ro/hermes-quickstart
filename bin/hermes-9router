@@ -2,7 +2,8 @@
 # hermes-9router — Switch Hermes Agent to 9router pool (Claude / MiMo / etc).
 #
 # Usage:
-#   hermes-9router                                    # use defaults
+#   hermes-9router                                    # use defaults (OpenRouter free via pool)
+#   MODEL=openrouter/x-ai/grok-4-fast:free hermes-9router
 #   MODEL=xmtp/mimo-v2.5-pro hermes-9router           # MiMo Pro
 #   MODEL=cc/claude-opus-4-6 hermes-9router           # Claude (if enabled in 9router)
 #   MODEL=cc/claude-haiku-4-5-20251001 hermes-9router # Claude Haiku (fastest)
@@ -16,7 +17,7 @@ set -e
 HERMES="${HERMES:-$(command -v hermes 2>/dev/null || echo /root/.local/bin/hermes)}"
 BASE="${BASE:-http://127.0.0.1:3000/v1}"
 API_KEY="${API_KEY:?Set API_KEY env to your 9router API key (sk-...)}"
-MODEL="${MODEL:-xmtp/mimo-v2.5}"
+MODEL="${MODEL:-openrouter/deepseek/deepseek-chat-v3.1:free}"
 
 if [ ! -x "$HERMES" ]; then
   echo "❌ Hermes not found at $HERMES" >&2
@@ -65,5 +66,6 @@ cat <<EOF
 Test     : hermes -z "halo, kamu siapa?"
 Log      : journalctl -u hermes-gateway -f
 Dashboard: http://YOUR_VPS_IP/dashboard
-Switch   : hermes-mimo   (direct MiMo, no 9router)
+Switch   : hermes-openrouter   (direct OpenRouter, no 9router)
+           hermes-mimo         (direct MiMo, if MIMO_TOKEN was set at install)
 EOF
