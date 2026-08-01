@@ -140,7 +140,7 @@ Setelah provider di-add, model-nya bisa dipake langsung. Ganti default model bot
 
 ```bash
 # Direct OpenRouter (default, gratis)
-hermes-openrouter                                  # default: deepseek-chat-v3.1:free
+hermes-openrouter                                  # default: gpt-oss-20b:free
 MODEL=x-ai/grok-4-fast:free hermes-openrouter     # ganti model
 MODEL=meta-llama/llama-3.3-70b-instruct:free hermes-openrouter
 
@@ -302,7 +302,7 @@ curl -fsSL https://raw.githubusercontent.com/FlipZ3ro/hermes-quickstart/main/ins
 **Opsional:**
 | Var | Default | Fungsi |
 |---|---|---|
-| `OPENROUTER_MODEL` | `deepseek/deepseek-chat-v3.1:free` | Free model id apapun dari openrouter.ai |
+| `OPENROUTER_MODEL` | `openai/gpt-oss-20b:free` | Free model id apapun dari openrouter.ai |
 | `MIMO_TOKEN` | (kosong) | Set biar CLI `hermes-mimo` juga aktif |
 | `MIMO_REGION` | `sgp` | `sgp` / `cn` / `ams` (relevan cuma kalau MIMO_TOKEN di-set) |
 | `NINER_PASSWORD` | random 16 char | Password dashboard 9router |

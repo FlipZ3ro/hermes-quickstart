@@ -1,6 +1,6 @@
 {
   "name": "hermes-mimo",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "CLI to switch Hermes Agent between OpenRouter-free, MiMo direct, or a 9router model pool in one command.",
   "bin": {
     "hermes-openrouter": "bin/hermes-openrouter",
