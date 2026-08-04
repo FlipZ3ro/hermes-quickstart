@@ -213,6 +213,43 @@ if [[ -z "$NINER_API_KEY" ]]; then
   NINER_API_KEY="MANUAL_CREATE_REQUIRED"
 fi
 
+# An API key only authorises clients to talk TO 9router; it gives 9router
+# nothing to route to. With no provider connection the pool has zero upstreams:
+# /v1/models returns [], every completion fails, and hermes-9router still
+# prints a healthy-looking config box. We already hold the user's OpenRouter
+# key, so connect it here instead of leaving a manual dashboard step.
+echo "==> [7b/9] Connect OpenRouter as a provider inside 9router"
+set +e
+# Re-running the installer must not stack duplicate connections: the API
+# happily accepts the same provider twice. Whitespace after the colon is
+# tolerated so a formatting change upstream cannot silently defeat the check.
+if curl -fsS -b "$COOKIE" http://127.0.0.1:3000/api/providers 2>/dev/null \
+     | grep -qE '"provider":[[:space:]]*"openrouter"'; then
+  echo "    ✓ OpenRouter already connected — skipping"
+else
+  NINER_CONN_ID=$(curl -fsS -b "$COOKIE" -X POST -H 'Content-Type: application/json' \
+    -d "{\"provider\":\"openrouter\",\"apiKey\":\"$OPENROUTER_API_KEY\",\"name\":\"OpenRouter\"}" \
+    http://127.0.0.1:3000/api/providers 2>/dev/null | \
+    grep -oE '"id":[[:space:]]*"[^"]+"' | head -1 | cut -d'"' -f4)
+
+  if [[ -n "$NINER_CONN_ID" ]]; then
+    # Validates the key upstream and flips testStatus to "active". A provider
+    # left at "unknown" still routes, but a failure here means the OpenRouter
+    # key itself is bad — better to surface that now than at first prompt.
+    NINER_VALID=$(curl -fsS -m 60 -b "$COOKIE" -X POST -H 'Content-Type: application/json' \
+      -d '{}' "http://127.0.0.1:3000/api/providers/$NINER_CONN_ID/test" 2>/dev/null | \
+      grep -oE '"valid":[[:space:]]*(true|false)' | head -1 | cut -d: -f2 | tr -d ' ')
+    if [[ "$NINER_VALID" == "true" ]]; then
+      echo "    ✓ OpenRouter connected and validated"
+    else
+      echo "    ⚠ OpenRouter connected but validation failed — check the key at https://openrouter.ai/settings/keys"
+    fi
+  else
+    echo "    ⚠ Auto-connect failed — add OpenRouter manually at http://$VPS_IP/dashboard (Providers → Add)"
+  fi
+fi
+set -e
+
 # -------- 8. Hermes Agent --------
 echo "==> [8/9] Install Hermes Agent via pipx (~1-2 min)"
 pipx ensurepath >/dev/null 2>&1 || true
@@ -361,6 +398,21 @@ sleep 3
 GW=$(systemctl is-active hermes-gateway)
 R=$(systemctl is-active 9router)
 
+# A written config.yaml is not proof of a working route. If no provider is
+# connected inside 9router the config is still perfectly valid and every
+# request fails, so probe the real endpoint before claiming success.
+# `|| true` matters: this script runs under `set -e` and curl -f exits non-zero
+# on any 4xx/5xx, which would kill it before the diagnosis below ever prints.
+PROBE=$(curl -fsS -m 60 -X POST "$BASE/chat/completions" \
+  -H "Authorization: Bearer $API_KEY" -H 'Content-Type: application/json' \
+  -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"max_tokens\":8}" \
+  2>/dev/null) || true
+if grep -q '"choices"' <<<"$PROBE"; then
+  ROUTE="✅ ok"
+else
+  ROUTE="❌ FAILED"
+fi
+
 cat <<EOT
 
 ╔════════════════════════════════════════════════════════════╗
@@ -371,11 +423,27 @@ cat <<EOT
 ║  9router svc : $R
 ║  API key     : ${API_KEY:0:8}…${API_KEY: -8}
 ║  Gateway     : $GW
+║  Route test  : $ROUTE
 ╚════════════════════════════════════════════════════════════╝
+EOT
 
-Add a provider (e.g. OpenRouter) in the 9router dashboard first, then:
+if [[ "$ROUTE" == "❌ FAILED" ]]; then
+  cat <<EOT
+The model did not answer through 9router. Most common cause: no provider is
+connected in the pool, so there is no upstream to route "$MODEL" to.
+
+Check what is connected:
+  curl -s -b <cookie> http://127.0.0.1:3000/api/providers
+
+Add one at http://YOUR_VPS_IP/dashboard → Providers → Add, then re-run
+this command.
+EOT
+  exit 1
+fi
+
+cat <<EOT
+Switch model (any provider you have connected):
   MODEL=openrouter/openai/gpt-oss-20b:free hermes-9router
-Or use any other provider you've added:
   MODEL=xmtp/mimo-v2.5 hermes-9router
   MODEL=cc/claude-haiku-4-5-20251001 hermes-9router
 EOT

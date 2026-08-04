@@ -10,6 +10,10 @@
 #   API_KEY=sk-... hermes-9router                     # override 9router API key
 #   BASE=http://host/v1 hermes-9router                # override 9router URL
 #
+# Optional — connect an upstream provider before switching, so the pool has
+# something to route to (see the note above the preflight below):
+#   NINER_PASSWORD=... OPENROUTER_API_KEY=sk-or-v1-... hermes-9router
+#
 # This standalone copy. install.sh writes a version with API_KEY pre-filled.
 
 set -e
@@ -22,6 +26,36 @@ MODEL="${MODEL:-openrouter/openai/gpt-oss-20b:free}"
 if [ ! -x "$HERMES" ]; then
   echo "❌ Hermes not found at $HERMES" >&2
   exit 1
+fi
+
+# Preflight: an API key only authorises clients to talk TO 9router; it gives
+# 9router nothing to route to. A pool with zero provider connections answers
+# /v1/models with [] and fails every completion, while the config written
+# below still looks entirely correct. Connect an upstream when we have the
+# credentials to do it unattended.
+ROUTER_ROOT="${BASE%/v1}"
+if [ -n "${NINER_PASSWORD:-}" ] && [ -n "${OPENROUTER_API_KEY:-}" ]; then
+  COOKIE=$(mktemp)
+  trap 'rm -f "$COOKIE"' EXIT
+  if curl -fsS -m 15 -c "$COOKIE" -X POST -H 'Content-Type: application/json' \
+       -d "{\"password\":\"$NINER_PASSWORD\"}" \
+       "$ROUTER_ROOT/api/auth/login" >/dev/null 2>&1; then
+    # Tolerate whitespace after the colon: connecting twice creates a duplicate
+    # connection rather than erroring, so a missed match is silently wrong.
+    if curl -fsS -m 15 -b "$COOKIE" "$ROUTER_ROOT/api/providers" 2>/dev/null \
+         | grep -qE '"provider":[[:space:]]*"openrouter"'; then
+      echo "→ OpenRouter already connected in 9router"
+    else
+      echo "→ Connecting OpenRouter as a provider in 9router"
+      curl -fsS -m 30 -b "$COOKIE" -X POST -H 'Content-Type: application/json' \
+        -d "{\"provider\":\"openrouter\",\"apiKey\":\"$OPENROUTER_API_KEY\",\"name\":\"OpenRouter\"}" \
+        "$ROUTER_ROOT/api/providers" >/dev/null 2>&1 \
+        && echo "  ✓ connected" \
+        || echo "  ⚠ connect failed — add it manually in the dashboard"
+    fi
+  else
+    echo "⚠️  9router login failed — skipping provider preflight"
+  fi
 fi
 
 # hermes v0.15.x: a custom OpenAI-compatible endpoint (9router) = provider
@@ -56,6 +90,19 @@ else
   R_STATUS="❌ NOT RUNNING — start dengan: systemctl start 9router"
 fi
 
+# A written config.yaml proves nothing about routing — an unbacked pool
+# produces the exact same file. Ask the endpoint for a real completion.
+echo "→ Probing $MODEL through 9router"
+PROBE=$(curl -fsS -m 60 -X POST "$BASE/chat/completions" \
+  -H "Authorization: Bearer $API_KEY" -H 'Content-Type: application/json' \
+  -d "{\"model\":\"$MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}],\"max_tokens\":8}" \
+  2>/dev/null) || true
+if printf '%s' "$PROBE" | grep -q '"choices"'; then
+  ROUTE_STATUS="✅ ok"
+else
+  ROUTE_STATUS="❌ FAILED"
+fi
+
 cat <<EOF
 
 ╔════════════════════════════════════════════════════════════╗
@@ -66,8 +113,27 @@ cat <<EOF
 ║  9router svc : $R_STATUS
 ║  API key     : ${API_KEY:0:8}…${API_KEY: -8}
 ║  Gateway     : $GW_STATUS
+║  Route test  : $ROUTE_STATUS
 ╚════════════════════════════════════════════════════════════╝
+EOF
 
+if [ "$ROUTE_STATUS" = "❌ FAILED" ]; then
+  cat >&2 <<EOF
+The model did not answer. The usual cause is an empty pool: 9router has no
+provider connected, so there is no upstream for "$MODEL" to reach.
+
+List what is connected (needs a dashboard login cookie):
+  curl -s -b <cookie> ${BASE%/v1}/api/providers
+
+Fix it in one shot by re-running with credentials:
+  NINER_PASSWORD=... OPENROUTER_API_KEY=sk-or-v1-... hermes-9router
+
+Or add the provider by hand at http://YOUR_VPS_IP/dashboard → Providers → Add.
+EOF
+  exit 1
+fi
+
+cat <<EOF
 Test     : hermes -z "halo, kamu siapa?"
 Log      : journalctl -u hermes-gateway -f
 Dashboard: http://YOUR_VPS_IP/dashboard
