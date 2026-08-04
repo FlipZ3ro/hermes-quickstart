@@ -62,7 +62,7 @@ cat <<EOF
 ║  Model       : $MODEL
 ║  Region      : $REGION
 ║  Base URL    : $BASE_URL
-║  Token       : ${TOKEN:0:8}…${TOKEN: -8}
+║  Token       : ${TOKEN:0:6}… (${#TOKEN} chars)
 ║  Gateway     : $STATUS
 ╚════════════════════════════════════════════════════════════╝
 

@@ -57,7 +57,8 @@ NINER_PASSWORD="${NINER_PASSWORD:-$(openssl rand -base64 12 | tr -d '/+=' | cut 
 VPS_IP="${VPS_IP:-$(curl -4 -fsS https://ifconfig.me || curl -4 -fsS https://api.ipify.org || hostname -I | awk '{print $1}')}"
 
 echo "==> VPS IP           : $VPS_IP"
-echo "==> 9router pass     : $NINER_PASSWORD"
+# The dashboard password is deliberately not echoed — see the credentials-file
+# note near the end. It is written to /root/.9router-credentials instead.
 echo "==> OpenRouter model : $OPENROUTER_MODEL"
 if [[ -n "$MIMO_TOKEN" ]]; then
   echo "==> MiMo region     : $MIMO_REGION (hermes-mimo CLI will be enabled)"
@@ -315,7 +316,7 @@ cat <<EOT
 ║  Hermes → OpenRouter direct                                ║
 ╠════════════════════════════════════════════════════════════╣
 ║  Model       : $MODEL
-║  API key     : ${API_KEY:0:12}…${API_KEY: -6}
+║  API key     : ${API_KEY:0:6}… (${#API_KEY} chars)
 ║  Gateway     : $GW
 ╚════════════════════════════════════════════════════════════╝
 
@@ -364,7 +365,7 @@ cat <<EOT
 ║  Model       : $MODEL
 ║  Region      : $REGION
 ║  Base URL    : $BASE_URL
-║  Token       : ${TOKEN:0:8}…${TOKEN: -8}
+║  Token       : ${TOKEN:0:6}… (${#TOKEN} chars)
 ║  Gateway     : $GW
 ╚════════════════════════════════════════════════════════════╝
 EOT
@@ -421,7 +422,7 @@ cat <<EOT
 ║  Model       : $MODEL
 ║  9router URL : $BASE
 ║  9router svc : $R
-║  API key     : ${API_KEY:0:8}…${API_KEY: -8}
+║  API key     : ${API_KEY:0:6}… (${#API_KEY} chars)
 ║  Gateway     : $GW
 ║  Route test  : $ROUTE
 ╚════════════════════════════════════════════════════════════╝
@@ -457,14 +458,30 @@ if [[ -n "$MIMO_TOKEN" ]]; then
   MIMO_LINE="   hermes-mimo                            # direct to MiMo Token Plan"
 fi
 
+# The documented install path is `curl -fsSL … | bash`, so anything echoed here
+# lands in shell scrollback, CI logs, and any transcript the user pastes for
+# help. Park the secrets in a root-only file and print how to read it instead.
+# `install -m 600 /dev/null` creates the file already-private; a plain `cat >`
+# would leave it world-readable for the instant before chmod ran.
+CREDS=/root/.9router-credentials
+install -m 600 /dev/null "$CREDS"
+cat > "$CREDS" <<EOF
+# hermes-quickstart credentials — generated $(date -Iseconds)
+# Store these in your password manager, then delete this file.
+DASHBOARD_URL=http://$VPS_IP/dashboard
+DASHBOARD_PASSWORD=$NINER_PASSWORD
+NINER_API_KEY=$NINER_API_KEY
+EOF
+
 cat <<EOF
 
 ═══════════════════════════════════════════════════════════════
 ✅ SETUP COMPLETE
 
 ▶ 9router dashboard:  http://$VPS_IP/dashboard
-   Password         :  $NINER_PASSWORD
-   API key (bootstrap): $NINER_API_KEY
+   Credentials      :  cat /root/.9router-credentials
+                       (password + API key — kept out of this output on
+                        purpose, so piping the installer to a log is safe)
 
 ▶ Hermes gateway:     systemctl status hermes-gateway
    Live log         :  journalctl -u hermes-gateway -f
@@ -481,6 +498,7 @@ $MIMO_LINE
    hermes -z "halo"
 
 ▶ Files:
+   /root/.9router-credentials    Dashboard password + API key (mode 600)
    /opt/9router/.env             9router config
    /root/.hermes/config.yaml     Hermes config
    /root/.hermes/.env            Telegram secrets

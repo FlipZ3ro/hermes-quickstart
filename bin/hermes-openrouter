@@ -58,7 +58,7 @@ cat <<EOF
 ╠════════════════════════════════════════════════════════════╣
 ║  Model       : $MODEL
 ║  Base URL    : $BASE_URL
-║  API key     : ${API_KEY:0:12}…${API_KEY: -6}
+║  API key     : ${API_KEY:0:6}… (${#API_KEY} chars)
 ║  Gateway     : $STATUS
 ╚════════════════════════════════════════════════════════════╝
 

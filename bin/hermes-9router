@@ -111,7 +111,7 @@ cat <<EOF
 ║  Model       : $MODEL
 ║  9router URL : $BASE
 ║  9router svc : $R_STATUS
-║  API key     : ${API_KEY:0:8}…${API_KEY: -8}
+║  API key     : ${API_KEY:0:6}… (${#API_KEY} chars)
 ║  Gateway     : $GW_STATUS
 ║  Route test  : $ROUTE_STATUS
 ╚════════════════════════════════════════════════════════════╝
